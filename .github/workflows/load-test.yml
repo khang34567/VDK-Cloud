@@ -19,7 +19,7 @@ on:
           - spike
           - soak
       rps:
-        description: 'Tốc độ Request/giây (chỉ dùng cho constant_rps)'
+        description: 'Tốc độ Request/giây (dùng cho constant_rps)'
         required: false
         type: string
         default: '50'
@@ -34,7 +34,7 @@ on:
         type: string
         default: '30s'
       iterations:
-        description: 'Tổng số lần gửi (chỉ dùng cho fixed_requests)'
+        description: 'Tổng số lần gửi (dùng cho fixed_requests)'
         required: false
         type: string
         default: '500'
@@ -48,18 +48,28 @@ jobs:
   k6-load-test:
     runs-on: ubuntu-latest
     steps:
-      - name: Tải code từ repo
+      - name: Tải mã nguồn từ repository
         uses: actions/checkout@v4
+
+      - name: Kiểm tra URL đầu vào
+        env:
+          TARGET_URL: ${{ inputs.target_url }}
+        run: |
+          if [[ ! "$TARGET_URL" =~ ^https?:// ]]; then
+            echo "Lỗi: target_url phải bắt đầu bằng http:// hoặc https://"
+            exit 1
+          fi
 
       - name: Cài đặt Grafana k6
         run: |
-          sudo gpg -k
-          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
-          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
-          sudo apt-get update
-          sudo apt-get install -y k6
+          K6_VERSION="v0.55.0"
+          curl -fsSL "https://github.com/grafana/k6/releases/download/${K6_VERSION}/k6-${K6_VERSION}-linux-amd64.tar.gz" -o k6.tar.gz
+          tar -xzf k6.tar.gz
+          sudo mv "k6-${K6_VERSION}-linux-amd64/k6" /usr/local/bin/k6
+          rm -rf k6.tar.gz "k6-${K6_VERSION}-linux-amd64"
+          k6 version
 
-      - name: Chạy kịch bản k6
+      - name: Chạy kịch bản kiểm thử k6
         env:
           TARGET_URL: ${{ inputs.target_url }}
           MODE: ${{ inputs.mode }}
@@ -69,20 +79,28 @@ jobs:
           ITERATIONS: ${{ inputs.iterations }}
           NOCACHE: ${{ inputs.nocache }}
         run: |
-          k6 run k6_cloud_runner.js | tee k6_report.txt
+          set -o pipefail
+          k6 run k6_cloud_runner.js 2>&1 | tee k6_report.txt
 
-      - name: Hiển thị báo cáo nhanh trên GitHub
+      - name: Xuất báo cáo tóm tắt lên GitHub
         if: always()
         run: |
-          echo "### Kết quả kiểm thử k6" >> $GITHUB_STEP_SUMMARY
-          echo "- **Mục tiêu:** ${{ inputs.target_url }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Chế độ:** ${{ inputs.mode }}" >> $GITHUB_STEP_SUMMARY
-          echo '```text' >> $GITHUB_STEP_SUMMARY
-          tail -n 35 k6_report.txt >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
+          {
+            echo "### Kết quả kiểm thử k6"
+            echo "- **Mục tiêu:** ${{ inputs.target_url }}"
+            echo "- **Chế độ:** ${{ inputs.mode }}"
+            echo "- **Thông số:** RPS=${{ inputs.rps }} | VUs=${{ inputs.vus }} | Duration=${{ inputs.duration }} | Iterations=${{ inputs.iterations }}"
+            echo '```text'
+            if [ -f k6_report.txt ]; then
+              tail -n 45 k6_report.txt
+            else
+              echo "Không tìm thấy file k6_report.txt (quá trình chạy đã dừng trước bước chạy k6)."
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Lưu file báo cáo (Artifact)
-        if: always()
+      - name: Lưu file báo cáo chi tiết
+        if: always() && hashFiles('k6_report.txt') != ''
         uses: actions/upload-artifact@v4
         with:
           name: k6-load-test-report
