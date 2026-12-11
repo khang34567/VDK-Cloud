@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#07090e" />
+  <title>VDK Cloud // Live Load Ops</title>
+  <style>
+    :root {
+      --bg: #07090e;
+      --surface: #0f131d;
+      --surface-2: #161c2a;
+      --border: rgba(148, 163, 184, 0.14);
+      --border-focus: #38bdf8;
+      --text: #f8fafc;
+      --muted: #64748b;
+      --sub: #94a3b8;
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.12);
+      --green-glow: rgba(16, 185, 129, 0.25);
+      --cyan: #38bdf8;
+      --purple: #a855f7;
+      --orange: #f97316;
+      --orange-bg: rgba(249, 115, 22, 0.13);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --yellow: #eab308;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 15% 0%, rgba(56, 189, 248, 0.08), transparent 38%),
+        radial-gradient(circle at 85% 10%, rgba(16, 185, 129, 0.07), transparent 40%);
+      color: var(--text);
+      font-family: var(--sans);
+      padding: 14px 14px 36px;
+      min-height: 100vh;
+    }
+
+    .wrap { max-width: 500px; margin: 0 auto; }
+
+    /* Top Bar */
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 4px 2px 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo-box {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, #0ea5e9, #10b981);
+      display: grid; place-items: center;
+      font-family: var(--mono); font-weight: 900; font-size: 14px; color: #041014;
+      box-shadow: 0 4px 16px rgba(14, 165, 233, 0.25);
+    }
+    .brand-title { font-size: 16px; font-weight: 800; letter-spacing: 0.4px; }
+    .brand-sub { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+    .live-pill {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 11px; font-family: var(--mono); font-weight: 700;
+      padding: 5px 10px; border-radius: 999px;
+      background: var(--green-bg);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      color: var(--green);
+    }
+    .live-pill::before {
+      content: ""; width: 6px; height: 6px; border-radius: 50%;
+      background: var(--green); box-shadow: 0 0 8px var(--green);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 15px;
+      margin-bottom: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    .sec-label {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.7px; color: var(--sub); margin-bottom: 6px;
+    }
+
+    /* Inputs */
+    .input-group { position: relative; margin-bottom: 12px; }
+    input[type="text"], input[type="url"], input[type="password"], input[type="number"] {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      font-family: var(--mono);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12);
+    }
+    .pin-toggle {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; color: var(--muted);
+      font-size: 11px; font-family: var(--mono); cursor: pointer; padding: 4px;
+    }
+
+    /* URL Chips */
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 12px; }
+    .chip {
+      font-size: 11px; font-family: var(--mono);
+      background: var(--surface-2); color: var(--sub);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 4px 8px; cursor: pointer; max-width: 100%;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .chip:active { border-color: var(--cyan); color: var(--text); }
+
+    /* Mode Grid */
+    .mode-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+    .mode-btn {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 4px; text-align: center; cursor: pointer;
+    }
+    .mode-btn .m-name { display: block; font-size: 12px; font-weight: 700; color: var(--sub); }
+    .mode-btn .m-desc { display: block; font-size: 9px; color: var(--muted); margin-top: 2px; font-family: var(--mono); }
+    .mode-btn.active { background: rgba(56, 189, 248, 0.12); border-color: var(--cyan); }
+    .mode-btn.active .m-name { color: var(--cyan); }
+
+    /* Presets */
+    .preset-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+    .preset-btn {
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--sub); border-radius: 8px; padding: 7px 4px;
+      font-size: 11px; font-family: var(--mono); cursor: pointer;
+    }
+    .preset-btn:active { border-color: var(--green); color: var(--text); }
+
+    /* Param Grid */
+    .param-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .param-grid input { margin-bottom: 0; text-align: center; font-weight: 700; }
+
+    /* Switch */
+    .switch-row {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 12px; margin-bottom: 14px;
+      font-size: 12px; color: var(--sub); cursor: pointer;
+    }
+    .switch-row input { width: 16px; height: 16px; accent-color: var(--cyan); margin: 0; }
+
+    /* Action Buttons */
+    .btn-row { display: flex; gap: 8px; }
+    .btn-launch {
+      flex: 1; padding: 14px; border: none; border-radius: 12px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #022c22; font-size: 15px; font-weight: 900; letter-spacing: 0.4px;
+      cursor: pointer; box-shadow: 0 6px 22px var(--green-glow);
+    }
+    .btn-launch:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+    .btn-stop {
+      padding: 14px 16px; border: 1px solid rgba(239, 68, 68, 0.4);
+      border-radius: 12px; background: var(--red-bg);
+      color: var(--red); font-size: 14px; font-weight: 800; cursor: pointer;
+      display: none;
+    }
+
+    .feedback {
+      margin-top: 9px; font-size: 12px; font-family: var(--mono);
+      color: var(--cyan); text-align: center; min-height: 16px;
+    }
+
+    /* Telemetry & Live Diagnosis Banner */
+    .tele-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .status-wrap { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+    .pulse-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+    .pulse-dot.running { background: var(--yellow); animation: radar 1.4s infinite; }
+    .pulse-dot.success { background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .pulse-dot.failure { background: var(--red); box-shadow: 0 0 10px var(--red); }
+
+    @keyframes radar {
+      0% { box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.7); }
+      70% { box-shadow: 0 0 0 8px rgba(234, 179, 8, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(234, 179, 8, 0); }
+    }
+
+    .step-tag {
+      font-size: 11px; font-family: var(--mono); color: var(--yellow);
+      background: rgba(234, 179, 8, 0.1); border: 1px solid rgba(234, 179, 8, 0.25);
+      border-radius: 8px; padding: 6px 10px; margin-bottom: 10px; display: none;
+    }
+
+    /* Verdict / Live Probe Box */
+    .diagnosis-box {
+      border-radius: 12px; padding: 11px 12px; margin-bottom: 12px;
+      border: 1px solid var(--border); background: var(--bg);
+    }
+    .diagnosis-box.ok { background: var(--green-bg); border-color: rgba(16, 185, 129, 0.35); }
+    .diagnosis-box.warn { background: var(--orange-bg); border-color: rgba(249, 115, 22, 0.35); }
+    .diagnosis-box.error { background: var(--red-bg); border-color: rgba(239, 68, 68, 0.4); }
+
+    .diag-title { font-size: 13px; font-weight: 800; margin-bottom: 3px; }
+    .diagnosis-box.ok .diag-title { color: var(--green); }
+    .diagnosis-box.warn .diag-title { color: var(--orange); }
+    .diagnosis-box.error .diag-title { color: var(--red); }
+    .diag-detail { font-size: 11px; color: var(--sub); font-family: var(--mono); line-height: 1.4; }
+
+    .tele-sub {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; color: var(--muted); font-family: var(--mono); margin-bottom: 10px;
+    }
+    .tele-sub a { color: var(--cyan); text-decoration: none; }
+
+    .ratio-bar {
+      height: 8px; width: 100%; border-radius: 999px;
+      background: var(--bg); overflow: hidden; display: flex;
+      margin-bottom: 12px; border: 1px solid var(--border);
+    }
+    .r-seg { height: 100%; transition: width 0.4s ease; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .kpi {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px 6px; text-align: center;
+    }
+    .kpi-title {
+      display: block; font-size: 10px; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px;
+    }
+    .kpi-val { font-family: var(--mono); font-size: 15px; font-weight: 800; }
+    .kpi-sub { display: block; font-size: 9px; color: var(--muted); font-family: var(--mono); margin-top: 2px; }
+
+    .mini-actions {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);
+    }
+    .btn-mini {
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--sub); border-radius: 8px; padding: 6px 10px;
+      font-size: 11px; font-family: var(--mono); cursor: pointer;
+    }
+    .btn-mini:active { border-color: var(--cyan); color: var(--text); }
+
+    /* Recent History List */
+    .hist-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 10px; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; margin-top: 6px; font-size: 12px; font-family: var(--mono);
+    }
+    .hist-badge { padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 700; }
+    .hb-ok { background: var(--green-bg); color: var(--green); }
+    .hb-err { background: var(--red-bg); color: var(--red); }
+    .hb-run { background: rgba(234, 179, 8, 0.15); color: var(--yellow); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Top Header -->
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo-box">k6</div>
+        <div>
+          <div class="brand-title">VDK CLOUD OPS</div>
+          <div class="brand-sub">Live Telemetry & Load Control</div>
+        </div>
+      </div>
+      <div class="live-pill" id="pollBadge">LIVE 3S</div>
+    </div>
+
+    <!-- Control Card -->
+    <div class="card">
+      <div class="sec-label"><span>Mã PIN truy cập</span></div>
+      <div class="input-group">
+        <input type="password" id="pin" placeholder="Nhập APP_PIN..." autocomplete="off" />
+        <button type="button" class="pin-toggle" onclick="togglePin()">HIỆN</button>
+      </div>
+
+      <div class="sec-label"><span>URL mục tiêu (Web / Staging của bạn)</span></div>
+      <div class="input-group" style="margin-bottom: 8px;">
+        <input type="url" id="target_url" placeholder="https://test.domaincuaban.com" />
+      </div>
+      <div class="chips" id="historyChips"></div>
+
+      <div class="sec-label"><span>Chế độ bắn tải</span></div>
+      <div class="mode-grid">
+        <div class="mode-btn active" data-mode="constant_rps" onclick="selectMode('constant_rps')">
+          <span class="m-name">RPS</span>
+          <span class="m-desc">Đều nhịp</span>
+        </div>
+        <div class="mode-btn" data-mode="fixed_requests" onclick="selectMode('fixed_requests')">
+          <span class="m-name">Fixed</span>
+          <span class="m-desc">Đủ số lần</span>
+        </div>
+        <div class="mode-btn" data-mode="spike" onclick="selectMode('spike')">
+          <span class="m-name">Spike</span>
+          <span class="m-desc">Sốc đột ngột</span>
+        </div>
+        <div class="mode-btn" data-mode="soak" onclick="selectMode('soak')">
+          <span class="m-name">Soak</span>
+          <span class="m-desc">Bền bỉ</span>
+        </div>
+      </div>
+
+      <div class="sec-label"><span>Mức tải nhanh (1 chạm)</span></div>
+      <div class="preset-row">
+        <button type="button" class="preset-btn" onclick="applyPreset(25, 25, '20s', 250)">⚡ Nhẹ 25/s</button>
+        <button type="button" class="preset-btn" onclick="applyPreset(100, 100, '30s', 1500)">🔥 Vừa 100/s</button>
+        <button type="button" class="preset-btn" onclick="applyPreset(300, 250, '45s', 5000)">🚀 Căng 300/s</button>
+      </div>
+
+      <div class="param-grid">
+        <div id="box_rps">
+          <div class="sec-label" style="justify-content:center;"><span>Req / giây</span></div>
+          <input type="number" id="rps" value="50" min="1" max="5000" />
+        </div>
+        <div id="box_iter" style="display:none;">
+          <div class="sec-label" style="justify-content:center;"><span>Tổng lần</span></div>
+          <input type="number" id="iterations" value="500" min="1" max="500000" />
+        </div>
+        <div>
+          <div class="sec-label" style="justify-content:center;"><span>Luồng (VUs)</span></div>
+          <input type="number" id="vus" value="50" min="1" max="2000" />
+        </div>
+        <div>
+          <div class="sec-label" style="justify-content:center;"><span>Thời gian</span></div>
+          <input type="text" id="duration" value="30s" placeholder="30s" />
+        </div>
+      </div>
+
+      <label class="switch-row">
+        <span>Né Cache tự động (gắn ?test_id= ngẫu nhiên)</span>
+        <input type="checkbox" id="nocache" checked />
+      </label>
+
+      <div class="btn-row">
+        <button type="button" class="btn-launch" id="runBtn" onclick="launchTest()">
+          ▶ KÍCH HOẠT BÀI TEST
+        </button>
+        <button type="button" class="btn-stop" id="stopBtn" onclick="cancelActiveRun()">
+          ⏹ DỪNG
+        </button>
+      </div>
+      <div class="feedback" id="feedback"></div>
+    </div>
+
+    <!-- Live Telemetry & Diagnosis Card -->
+    <div class="card">
+      <div class="tele-head">
+        <div class="status-wrap">
+          <span class="pulse-dot" id="pulseDot"></span>
+          <span id="statusLabel">Đang đồng bộ...</span>
+        </div>
+        <button type="button" class="btn-mini" onclick="pollStatus()">↻ Làm mới</button>
+      </div>
+      <div class="tele-sub">
+        <span id="runTime">—</span>
+        <a id="ghLogLink" href="#" target="_blank" style="display:none;">Xem log gốc ↗</a>
+      </div>
+
+      <!-- Active Step Progress -->
+      <div class="step-tag" id="stepTag">⏳ Đang khởi tạo...</div>
+
+      <!-- Human-Readable Diagnosis Box (Live & Final) -->
+      <div class="diagnosis-box" id="diagBox">
+        <div class="diag-title" id="diagTitle">Chưa có dữ liệu chẩn đoán</div>
+        <div class="diag-detail" id="diagDetail">Bấm Kích hoạt bài test để theo dõi tình trạng web theo thời gian thực.</div>
+      </div>
+
+      <!-- Visual Ratio Bar -->
+      <div class="ratio-bar">
+        <div class="r-seg" id="bar200" style="width:0%; background:var(--green);"></div>
+        <div class="r-seg" id="bar429" style="width:0%; background:var(--orange);"></div>
+        <div class="r-seg" id="bar5xx" style="width:0%; background:var(--red);"></div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <span class="kpi-title">200 (OK)</span>
+          <span class="kpi-val" style="color:var(--green);" id="k200">—</span>
+          <span class="kpi-sub" id="k200Sub">Vẫn bình thường</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-title">429 (RL)</span>
+          <span class="kpi-val" style="color:var(--orange);" id="k429">—</span>
+          <span class="kpi-sub" id="k429Sub">Chặn giới hạn</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-title">5xx / Timeout</span>
+          <span class="kpi-val" style="color:var(--red);" id="k5xx">—</span>
+          <span class="kpi-sub" id="k5xxSub">Hết chịu nổi</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-title">Tổng Req</span>
+          <span class="kpi-val" id="kTotal">—</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-title">Tốc độ thực</span>
+          <span class="kpi-val" style="color:var(--purple);" id="kRps">—</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-title">Độ trễ p95</span>
+          <span class="kpi-val" style="color:var(--cyan);" id="kP95">—</span>
+        </div>
+      </div>
+
+      <div class="mini-actions">
+        <button type="button" class="btn-mini" onclick="copyReport()">📋 Copy báo cáo</button>
+        <span style="font-size:11px; color:var(--muted); font-family:var(--mono);" id="avgTag">Avg: —</span>
+      </div>
+    </div>
+
+    <!-- Recent Runs History -->
+    <div class="card">
+      <div class="sec-label"><span>5 lượt chạy gần nhất trên GitHub</span></div>
+      <div id="recentRunsList">
+        <div style="font-size:12px; color:var(--muted); font-family:var(--mono);">Đang tải lịch sử...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentMode = 'constant_rps';
+    let currentRunId = null;
+    let lastSummaryText = '';
+
+    document.getElementById('pin').value = localStorage.getItem('vdk_pin') || '';
+    document.getElementById('target_url').value = localStorage.getItem('vdk_url') || '';
+    renderHistory();
+
+    function togglePin() {
+      const el = document.getElementById('pin');
+      const btn = document.querySelector('.pin-toggle');
+      if (el.type === 'password') {
+        el.type = 'text';
+        btn.textContent = 'ẨN';
+      } else {
+        el.type = 'password';
+        btn.textContent = 'HIỆN';
+      }
+    }
+
+    function selectMode(mode) {
+      currentMode = mode;
+      document.querySelectorAll('.mode-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.mode === mode);
+      });
+      const isFixed = mode === 'fixed_requests';
+      document.getElementById('box_rps').style.display = isFixed ? 'none' : 'block';
+      document.getElementById('box_iter').style.display = isFixed ? 'block' : 'none';
+    }
+
+    function applyPreset(rps, vus, dur, iter) {
+      document.getElementById('rps').value = rps;
+      document.getElementById('vus').value = vus;
+      document.getElementById('duration').value = dur;
+      document.getElementById('iterations').value = iter;
+      setFeedback(`Đã nạp mức tải: ${rps} RPS • ${vus} VUs • ${dur}`);
+    }
+
+    function saveUrlHistory(url) {
+      let list = JSON.parse(localStorage.getItem('vdk_url_hist') || '[]');
+      list = [url, ...list.filter(u => u !== url)].slice(0, 4);
+      localStorage.setItem('vdk_url_hist', JSON.stringify(list));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const wrap = document.getElementById('historyChips');
+      const list = JSON.parse(localStorage.getItem('vdk_url_hist') || '[]');
+      wrap.innerHTML = '';
+      list.forEach(u => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'chip';
+        chip.textContent = u.replace(/^https?:\/\//, '');
+        chip.onclick = () => { document.getElementById('target_url').value = u; };
+        wrap.appendChild(chip);
+      });
+    }
+
+    function setFeedback(msg, isErr = false) {
+      const fb = document.getElementById('feedback');
+      fb.style.color = isErr ? 'var(--red)' : 'var(--cyan)';
+      fb.textContent = msg;
+    }
+
+    function setDiagnosis(level, title, detail) {
+      const box = document.getElementById('diagBox');
+      box.className = 'diagnosis-box ' + (level || '');
+      document.getElementById('diagTitle').textContent = title;
+      document.getElementById('diagDetail').textContent = detail;
+    }
+
+    async function launchTest() {
+      const pin = document.getElementById('pin').value.trim();
+      const target_url = document.getElementById('target_url').value.trim();
+      const rps = document.getElementById('rps').value;
+      const vus = document.getElementById('vus').value;
+      const duration = document.getElementById('duration').value.trim() || '30s';
+      const iterations = document.getElementById('iterations').value;
+      const nocache = document.getElementById('nocache').checked;
+
+      if (!/^https?:\/\//i.test(target_url)) {
+        setFeedback('URL phải bắt đầu bằng http:// hoặc https://', true);
+        return;
+      }
+
+      localStorage.setItem('vdk_pin', pin);
+      localStorage.setItem('vdk_url', target_url);
+      saveUrlHistory(target_url);
+
+      const btn = document.getElementById('runBtn');
+      btn.disabled = true;
+      setFeedback('Đang gửi lệnh khởi động GitHub Actions...');
+
+      try {
+        const res = await fetch('/api/k6', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-app-pin': pin },
+          body: JSON.stringify({
+            target_url,
+            mode: currentMode,
+            rps,
+            vus,
+            duration,
+            iterations,
+            nocache
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Không thể kích hoạt');
+
+        setFeedback('Đã phóng lệnh! Đang theo dõi trực tiếp...');
+        setTimeout(pollStatus, 2500);
+      } catch (err) {
+        setFeedback(err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function cancelActiveRun() {
+      if (!currentRunId) return;
+      const pin = document.getElementById('pin').value.trim();
+      setFeedback('Đang gửi lệnh dừng khẩn cấp...');
+      try {
+        const res = await fetch('/api/k6', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-app-pin': pin },
+          body: JSON.stringify({ action: 'cancel', run_id: currentRunId })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Lỗi hủy');
+        setFeedback('Đã gửi lệnh dừng bài test!');
+        setTimeout(pollStatus, 2000);
+      } catch (err) {
+        setFeedback(err.message, true);
+      }
+    }
+
+    async function pollStatus() {
+      const pin = document.getElementById('pin').value.trim();
+      const targetUrl = document.getElementById('target_url').value.trim();
+      const query = /^https?:\/\//i.test(targetUrl)
+        ? `?probe_url=${encodeURIComponent(targetUrl)}`
+        : '';
+
+      try {
+        const res = await fetch('/api/k6' + query, { headers: { 'x-app-pin': pin } });
+        const data = await res.json();
+
+        if (!res.ok) {
+          document.getElementById('statusLabel').textContent = data.error || 'Nhập PIN để kết nối';
+          return;
+        }
+        if (!data.run) {
+          document.getElementById('statusLabel').textContent = 'Sẵn sàng (Chưa có lượt chạy)';
+          return;
+        }
+
+        const r = data.run;
+        currentRunId = r.id;
+        const dot = document.getElementById('pulseDot');
+        const label = document.getElementById('statusLabel');
+        const stopBtn = document.getElementById('stopBtn');
+        const stepTag = document.getElementById('stepTag');
+        dot.className = 'pulse-dot';
+
+        if (r.status !== 'completed') {
+          dot.classList.add('running');
+          stopBtn.style.display = 'block';
+          const sec = Math.max(0, Math.floor((Date.now() - new Date(r.created_at).getTime()) / 1000));
+          label.textContent = `Đang chạy #${r.run_number} (${sec}s)...`;
+
+          stepTag.style.display = 'block';
+          stepTag.textContent = `⚙ Giai đoạn hiện tại: ${r.active_step || 'Đang xử lý...'}`;
+
+          if (data.liveProbe) {
+            setDiagnosis(
+              data.liveProbe.level,
+              `[TRỰC TIẾP] ${data.liveProbe.label}`,
+              data.liveProbe.detail
+            );
+          } else {
+            setDiagnosis('', 'Đang chuẩn bị bắn tải...', 'Máy chủ Ubuntu đang khởi động k6.');
+          }
+        } else {
+          stopBtn.style.display = 'none';
+          stepTag.style.display = 'none';
+
+          if (r.conclusion === 'success') {
+            dot.classList.add('success');
+            label.textContent = `Hoàn tất #${r.run_number}`;
+          } else {
+            dot.classList.add('failure');
+            label.textContent = `Kết thúc #${r.run_number} • ${r.conclusion}`;
+          }
+        }
+
+        document.getElementById('runTime').textContent = new Date(r.created_at).toLocaleString('vi-VN');
+        const link = document.getElementById('ghLogLink');
+        link.href = r.html_url;
+        link.style.display = 'inline';
+
+        if (data.metrics) {
+          const m = data.metrics;
+          if (m.verdict) {
+            setDiagnosis(m.verdict.level, m.verdict.title, m.verdict.detail);
+          }
+
+          document.getElementById('k200').textContent = Number(m.ok).toLocaleString();
+          document.getElementById('k200Sub').textContent = `${m.okPct}% bình thường`;
+
+          document.getElementById('k429').textContent = Number(m.rl).toLocaleString();
+          document.getElementById('k429Sub').textContent = `${m.rlPct}% bị chặn`;
+
+          document.getElementById('k5xx').textContent = Number(m.err).toLocaleString();
+          document.getElementById('k5xxSub').textContent = `${m.errPct}% lỗi/chết`;
+
+          document.getElementById('kTotal').textContent = Number(m.total).toLocaleString();
+          document.getElementById('kRps').textContent = `${m.rps}/s`;
+          document.getElementById('kP95').textContent = m.p95;
+          document.getElementById('avgTag').textContent = `Avg: ${m.avg}`;
+
+          document.getElementById('bar200').style.width = `${m.okPct}%`;
+          document.getElementById('bar429').style.width = `${m.rlPct}%`;
+          document.getElementById('bar5xx').style.width = `${m.errPct}%`;
+
+          lastSummaryText =
+            `[VDK Cloud k6 #${r.run_number}]\n` +
+            `• Kết luận: ${m.verdict?.title || ''}\n` +
+            `• 200 (OK): ${m.ok} (${m.okPct}%) | 429 (RL): ${m.rl} (${m.rlPct}%) | 5xx/Timeout: ${m.err} (${m.errPct}%)\n` +
+            `• Tổng: ${m.total} req | Tốc độ thực: ${m.rps}/s | p95: ${m.p95}`;
+        }
+
+        // Render recent runs
+        if (Array.isArray(data.history)) {
+          const listEl = document.getElementById('recentRunsList');
+          listEl.innerHTML = data.history.map(item => {
+            let cls = 'hb-run', txt = 'Đang chạy';
+            if (item.status === 'completed') {
+              if (item.conclusion === 'success') { cls = 'hb-ok'; txt = 'Hoàn tất'; }
+              else { cls = 'hb-err'; txt = item.conclusion; }
+            }
+            const tStr = new Date(item.created_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            return `
+              <div class="hist-item">
+                <span><strong>#${item.run_number}</strong> • ${tStr}</span>
+                <a href="${item.html_url}" target="_blank" style="text-decoration:none;">
+                  <span class="hist-badge ${cls}">${txt} ↗</span>
+                </a>
+              </div>`;
+          }).join('');
+        }
+      } catch (_) {
+        document.getElementById('statusLabel').textContent = 'Mất kết nối API';
+      }
+    }
+
+    function copyReport() {
+      if (!lastSummaryText) {
+        setFeedback('Chưa có báo cáo hoàn tất để copy.', true);
+        return;
+      }
+      navigator.clipboard.writeText(lastSummaryText).then(() => {
+        setFeedback('Đã copy báo cáo vào bộ nhớ tạm!');
+      });
+    }
+
+    pollStatus();
+    setInterval(pollStatus, 3000);
+  </script>
+</body>
+</html>
